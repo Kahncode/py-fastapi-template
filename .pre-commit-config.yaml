@@ -9,30 +9,34 @@ repos:
         args:
           - --unsafe
 
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.5.0
+  # Same version and flags as the `secrets` job in .github/workflows/ci.yaml
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.10.1
     hooks:
-      - id: detect-secrets
-        args: ["--baseline", ".secrets.baseline"]
+      - id: betterleaks
+        args: ["--config", ".github/betterleaks.toml", "--ignore-gitleaks-allow", "--no-banner"]
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
-    rev: v0.17.6
+  # Run from the project's environment, so uv.lock holds the only version, the one CI runs
+  - repo: local
     hooks:
-      # Run the linter.
       - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: lint-imports
+        name: lint-imports
+        entry: uv run lint-imports
+        language: system
         types: [python]
-        args: [--fix]
-      # Run the formatter.
-      # Disabled as it conflicts with black.
-      #- id: ruff-format
-      #  types: [python]
-
-  - repo: https://github.com/psf/black
-    rev: 26.10.1
-    hooks:
-      - id: black
-        name: black
-        language_version: python3 # use the Python 3 interpreter pre-commit provides
-        types: [python]
-        stages: [pre-commit]
+        pass_filenames: false
+      - id: actionlint
+        name: actionlint
+        entry: uv run actionlint
+        language: system
+        files: ^\.github/workflows/

@@ -35,6 +35,6 @@ async def test_auth(keys: list[tuple[str | None, HTTPStatus]]) -> None:
         url = "/dev/test/auth"
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         response = await client.get(url, headers=headers)
-        assert (
-            response.status_code == expected_status
-        ), f"Key: {key}, got {response.status_code}, expected {expected_status}"
+        assert response.status_code == expected_status, (
+            f"Key: {key}, got {response.status_code}, expected {expected_status}"
+        )

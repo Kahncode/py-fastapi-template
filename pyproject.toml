@@ -37,33 +37,29 @@ dev = [
     "requests>=2.34.2", # used internally by google-auth but not automatically installed
     "aioboto3>=15.5.0", # used for s3-like buckets
     "paramiko>=5.1.0",
-    "black>=26.10.1",
     "ruff>=0.17.6",
     "pre-commit>=4.7.0",
-    "detect-secrets>=1.5.0",
     "google-cloud-storage>=3.17.2", # used for gcs buckets
     "cloud-sql-python-connector[asyncpg]>=1.24.1", # used for google cloud sql only
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-randomly>=5.1.0",
+    "pytest-timeout>=2.4.0",
+    "import-linter>=2.17",
+    "actionlint-py>=1.7.12.25",
     "psycopg[binary]>=3.3.9",
     "pytest-postgresql>=10.0.0",
 ]
 
-[tool.black]
-line-length = 120
-target-version = ['py315']
-skip-string-normalization = false
-
 [tool.ruff]
 line-length = 120
-target-version = "py315"
 fix = true
 lint.fixable = ["ALL"]
 lint.select = ["ALL"]
-# Ignore specific rules if they conflict with Black or are not desired
+# Ignore specific rules if they conflict with ruff format or are not desired
 lint.ignore = ["D100", "D101", "D102", "D103", "D104", "D107", "D200", "D202", "D212", "D203", # Docstring related rules for public modules, classes, functions.
     "COM812", "RET505", # Code style customizations
-    "E501", # Line too long (handled by Black)
+    "E501", # Line too long (handled by ruff format)
     "FIX", "TD", # Fixme and TODO comments
     "CPY",
     "TC001", "TC002", "TC003"] # typing-only imports: conflict with FastAPI/pydantic runtime annotations
@@ -75,11 +71,22 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"] # Allow use of assert statements in test files
+"scripts/*" = ["T201"] # development scripts that print
+
+[tool.importlinter]
+root_packages = ["api", "shared"]
+
+[[tool.importlinter.contracts]]
+name = "shared is a reusable library: it never imports the app"
+type = "forbidden"
+source_modules = ["shared"]
+forbidden_modules = ["api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# A deadlocked test fails with its stack instead of hanging the run
+timeout = 60
+# pytest-randomly shuffles the order on every run; `--randomly-seed=<seed>` (printed in the header) reproduces one
 postgresql_port = "5454" # Port for pytest-postgresql, to avoid conflicts with local Postgres instances
-
-
