@@ -63,7 +63,7 @@ async def seeded_db(seeded_postgresql) -> SeededDB:  # noqa: ANN001
 
     async with get_settings().get_service(SQLDatabaseService) as db:
         # Patch URL for our regular service to connect to
-        db.url = f"postgresql+asyncpg://{postgresql.info.user}:{postgresql.info.password or ""}@{postgresql.info.host}:{postgresql.info.port}/{postgresql.info.dbname}"
+        db.url = f"postgresql+asyncpg://{postgresql.info.user}:{postgresql.info.password or ''}@{postgresql.info.host}:{postgresql.info.port}/{postgresql.info.dbname}"
 
         result = SeededDB()
         result.db = db

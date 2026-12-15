@@ -9,7 +9,7 @@ For a fully-featured example, refer to the official [Full-Stack FastAPI template
 
 - Modern Python (3.15+) support
 - uv for dependency, venv and python version management
-- Pre-configured code quality tools (Black, Ruff, pre-commit)
+- Code quality: Ruff (lint and format), import-linter, betterleaks (secrets), pre-commit, and the same checks in CI
 - Ready-to-use development scripts
 - VS Code integration recommendations
 - Reuseable "shared" library:
@@ -25,32 +25,57 @@ For a fully-featured example, refer to the official [Full-Stack FastAPI template
 
 ## Quickstart
 
-1. **Install Python**
+1. **Install [uv](https://docs.astral.sh/uv/getting-started/installation/)**, which also installs the right Python version.
 
-   - Download and install Python (latest version) from the official website: [https://www.python.org/downloads/](https://www.python.org/downloads/)
-   - Make sure to check "Add Python to PATH" during installation.
-   - Verify installation:
-     ```sh
-     python --version
-     ```
+2. **Set up the development environment** (dependencies and git hooks)
 
-2. **Set up the development environment**
-
-   - After pulling the latest changes, run the setup script to update dependencies and configure git hooks:
-     ```sh
-     bash scripts/setup_dev_env.sh
-     ```
-   - This script will automatically install Python dependencies and set up pre-commit hooks for code quality.
+   ```sh
+   uv run --no-project python scripts/setup.py
+   ```
 
 3. **Run the API locally**
 
+   Settings load from the YAML file the `CONFIG_YAML_PATH` environment variable names, so set it first:
+
    ```sh
-   uvicorn src.main:app --reload --host 0.0.0.0 --port 8080
+   export CONFIG_YAML_PATH=api/config/config.local.yaml    # PowerShell: $env:CONFIG_YAML_PATH = "api/config/config.local.yaml"
+   uv run uvicorn api.main:app --reload --port 8080
    ```
 
 4. **Access the interactive API docs**
    - Open [http://localhost:8080/docs](http://localhost:8080/docs) in your browser for Swagger UI.
    - Or [http://localhost:8080/redoc](http://localhost:8080/redoc) for ReDoc.
+
+## Checks
+
+Pre-commit runs the linters on each commit, and CI (`.github/workflows/ci.yaml`) runs everything:
+
+```sh
+uv run ruff check .        # fixes what it can
+uv run ruff format .
+uv run lint-imports        # `shared` never imports `api`
+uv run pytest              # needs the PostgreSQL binaries (pg_ctl) installed, not a running server
+```
+
+In a new repository, require the single check `ci-ok` in the branch ruleset.
+
+## Logs and request IDs
+
+- `local` logs to a colored console, every other environment logs JSON. If a process manager captures the output and the
+  colors are lost, set `FORCE_COLOR=1`.
+- Each request has an ID: the caller's `X-Request-ID` if it sent one, otherwise a new one. It is on every log line of the
+  request, uvicorn's and other libraries' included, and in the response headers.
+- Each request is one "Request completed" line, with JSON bodies up to 8 KiB. Headers, query parameters and JSON keys that
+  look like secrets are masked by name (`shared/core/log_masking.py`): add your own names there. A secret under an
+  ordinary name, in a URL path or in free text is not detected.
+- To follow a call across services, forward the ID on each HTTP client that calls one of them:
+
+  ```python
+  httpx.AsyncClient(event_hooks={"request": [forward_request_id]})  # from shared.core.logging
+  ```
+
+  For work sent through a queue, put `get_request_id()` in the message and bind it in the worker with
+  `structlog.contextvars.bound_contextvars(request_id=...)`.
 
 ## Development environment with VS Code
 
@@ -70,5 +95,4 @@ For best development experience, install these extensions:
 
 - [Python (Microsoft)](https://marketplace.visualstudio.com/items?itemName=ms-python.python)
 - [Pylance (Microsoft)](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance)
-- [Black Formatter (Microsoft)](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter)
 - [Ruff (Astral Software)](https://marketplace.visualstudio.com/items?itemName=charliermarsh.ruff)

@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-and-push-all:
-    uses: kahncode/py-fastapi-template/.github/workflows/build-and-push.yaml@main
+    uses: ./.github/workflows/build-and-push-all.yaml
     with:
       version_tag: ${{ github.ref_name }}
       commit: ${{ github.sha }}

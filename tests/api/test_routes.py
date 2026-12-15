@@ -47,13 +47,11 @@ def test_all_routes_have_tests() -> None:
 
     # Enforce that all test functions exist and are test functions
     for path, method, test_funcs in TESTED_ROUTES:
-
-        assert (
-            len(test_funcs) >= 0
-        ), f"Not enough tests for route {path} {method}. Each route needs at least one unit test"
+        assert len(test_funcs) >= 0, (
+            f"Not enough tests for route {path} {method}. Each route needs at least one unit test"
+        )
 
         for test_func in test_funcs:
-
             if test_func is None:
                 continue  # Skip routes that are explicitly not tested
 
@@ -64,6 +62,6 @@ def test_all_routes_have_tests() -> None:
                 pytest.fail(f"Module {module_name} for test function {func_name} not found")
             func = getattr(mod, func_name, None)
             assert callable(func), f"Test function {func_name} for route {path} {method} is missing or not callable"
-            assert func_name.startswith(
-                "test_"
-            ), f"Test function {func_name} for route {path} {method} does not start with 'test_'"
+            assert func_name.startswith("test_"), (
+                f"Test function {func_name} for route {path} {method} does not start with 'test_'"
+            )

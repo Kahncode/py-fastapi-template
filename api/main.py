@@ -14,7 +14,7 @@ from shared.core.system import configure_fastapi
 
 def include_router(app: FastAPI, router: str, prefix: str | None = None, api_version: int | None = 1) -> None:
     router = resolve_symbol(router)
-    app.include_router(router, prefix=f"{f"/v{api_version}" if api_version else ""}{f"/{prefix}" if prefix else ""}")
+    app.include_router(router, prefix=f"{f'/v{api_version}' if api_version else ''}{f'/{prefix}' if prefix else ''}")
 
 
 def create_app() -> FastAPI:
@@ -52,7 +52,6 @@ def create_app() -> FastAPI:
     include_router(app, "shared.core.system.router", "system")
 
     if settings.is_dev_environment():
-
         include_router(app, "api.core.dev_routes.router", "dev", api_version=None)
 
     end_time = time.perf_counter()

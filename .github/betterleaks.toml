@@ -1,0 +1,24 @@
+# The default rules. Known non-secrets go in an [[allowlists]] here: pre-commit and CI disregard
+# `betterleaks:allow` comments and ignore files, so every exception is reviewed in this one file.
+title = "py-fastapi-template"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "detect-secrets' old `.secrets.baseline`, still in the history: SHA-1 hashes of flagged lines, not secrets"
+condition = "AND"
+paths = ['''^\.secrets\.baseline$''']
+regexTarget = "line"
+regexes = ['''^\s*"hashed_secret": "[0-9a-f]{40}",?\s*$''']
+
+[[allowlists]]
+description = "Placeholder credentials in the SQLDatabaseService docstring and the test config"
+condition = "AND"
+paths = ['''^shared/services/sql_db\.py$''', '''^tests/config\.yaml$''']
+regexTarget = "line"
+regexes = [
+    '''postgresql://user:password@10\.20\.30\.40:5432/db_name''',
+    '''^\s*password: "password"\s*$''',
+    '''postgresql://postgres:postgres@host\.docker\.internal:54322/postgres''',
+]
