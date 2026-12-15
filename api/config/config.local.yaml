@@ -3,3 +3,11 @@ app_name: "FastAPI Template"
 app_version: "0.0.1+local"
 app_environment: "local"
 log_level: "debug"
+
+# For Authorization: Bearer local
+api_keys:
+  - "local"
+
+file_storage:
+  type: "local"
+  root_path: "./.tmp"

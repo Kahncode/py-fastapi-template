@@ -32,7 +32,7 @@ TESTED_ROUTES = [
     ("/dev/cpuinfo", "GET", [None]),  # Explicitly not tested
     ("/dev/platform", "GET", [None, None]),  # Explicitly not tested
     ("/dev/sleep", "POST", [None, None]),  # Explicitly not tested
-    ("/dev/environment", "GET", [None, None]),  # Explicitly not tested
+    ("/dev/environment", "GET", ["api.test_system.test_environment_gives_no_values"]),
 ]
 
 

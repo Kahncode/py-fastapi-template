@@ -13,7 +13,7 @@ For a fully-featured example, refer to the official [Full-Stack FastAPI template
 - Ready-to-use development scripts
 - VS Code integration recommendations
 - Reuseable "shared" library:
-  - Configuration framework
+  - Typed settings from YAML and environment variables
   - Logging framework
   - Unit test framework
   - Useful middlewares
@@ -58,6 +58,18 @@ uv run pytest              # needs the PostgreSQL binaries (pg_ctl) installed, n
 ```
 
 In a new repository, require the single check `ci-ok` in the branch ruleset.
+
+## Settings
+
+Settings are typed in `shared/core/config.py`, and an app adds its own in a subclass (`api/core/config.py`). Values come
+from environment variables, then `.env`, then the YAML file. Anything missing, misspelled or of the wrong type stops the
+app at startup.
+
+- `DATABASE__URL` overrides `database.url`.
+- In the YAML, `${NAME}` is replaced by the environment variable `NAME`, or by the content of the file at that path.
+
+Routes get the database and the file storage from `get_database` and `get_file_storage` (`shared/services/service.py`).
+To add a service, or another implementation of one, write its settings section and add it to that file.
 
 ## Logs and request IDs
 

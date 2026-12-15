@@ -16,7 +16,8 @@ client = AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
     [
         ([(None, HTTPStatus.UNAUTHORIZED)]),  # no Authorization header
         ([("", HTTPStatus.UNAUTHORIZED)]),  # empty bearer token
-        ([("VALID_API_KEY", HTTPStatus.OK)]),  # valid bearer token
+        ([("WRONG_API_KEY", HTTPStatus.UNAUTHORIZED)]),
+        ([("VALID_API_KEY", HTTPStatus.OK)]),  # in tests/config.yaml
     ],
 )
 async def test_auth(keys: list[tuple[str | None, HTTPStatus]]) -> None:

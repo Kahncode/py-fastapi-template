@@ -15,9 +15,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from structlog.contextvars import bound_contextvars
 from structlog.typing import Processor
 
-from shared.core.config import AppEnvironment, get_settings
+from shared.core.config import AppEnvironment, Settings
 from shared.core.log_masking import BodyCapture, mask_secrets
 from shared.core.request_context import request_context
+from shared.utils.gcp_logging import format_gcloud_logs
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
@@ -32,7 +33,7 @@ _UVICORN_LOGGERS = ("uvicorn", "uvicorn.access", "uvicorn.error")
 _logging_configured: bool = False
 
 
-def configure_logging() -> None:
+def configure_logging(settings: Settings) -> None:
     """Configure logging from the settings, once: colored console output in the local environment, JSON elsewhere."""
     global _logging_configured  # noqa: PLW0603
     if _logging_configured:
@@ -40,11 +41,11 @@ def configure_logging() -> None:
 
     _logging_configured = True
 
-    settings = get_settings()
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(
         configure_structlog(
-            json_logs=settings.app_environment != AppEnvironment.LOCAL, extra_processors=settings.log_processors or []
+            json_logs=settings.app_environment != AppEnvironment.LOCAL,
+            extra_processors=[format_gcloud_logs] if settings.gcp_logging else [],
         )
     )
 
