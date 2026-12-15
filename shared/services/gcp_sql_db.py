@@ -28,14 +28,12 @@ class GCPCloudSQLDatabaseService(SQLDatabaseService):
 
     """
 
-    cloud_sql_name: str  # Cloud SQL name in the form "project:region:instance"
-
-    # Runtime vars
-    connector: Connector | None = None
-
-    def __init__(self, **config: object) -> None:
-        self.cloud_sql_name = str(config.pop("cloud_sql_name", None))
-        super().__init__(**config)
+    def __init__(
+        self, cloud_sql_name: str, url: str, engine_args: dict | None = None, connect_args: dict | None = None
+    ) -> None:
+        super().__init__(url=url, engine_args=engine_args, connect_args=connect_args)
+        self.cloud_sql_name = cloud_sql_name  # In the form "project:region:instance"
+        self.connector: Connector | None = None
 
     def _get_async_creator_func(self) -> Callable[[], Awaitable[Any]] | None:
         return self._get_async_creator

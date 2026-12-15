@@ -17,19 +17,24 @@ class S3FileStorageService(FileStorageService):
     Can be used with S3-compatible services such as Wasabi, DigitalOcean Spaces, MinIO, etc.
     """
 
-    bucket_name: str = ""
-    access_key: str = ""
-    secret_key: str = ""
-    endpoint_url: str = ""
-    root_path: Path = Path()  # Assume root of the bucket if not set
-    s3_session = None
-
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-
-        if not self.bucket_name or not self.access_key or not self.secret_key or not self.endpoint_url:
+    def __init__(
+        self,
+        bucket_name: str,
+        access_key: str,
+        secret_key: str,
+        endpoint_url: str,
+        root_path: Path | str = "",  # Root of the bucket if not set
+    ) -> None:
+        if not bucket_name or not access_key or not secret_key or not endpoint_url:
             msg = "S3FileStorageService requires bucket_name, access_key, secret_key and endpoint_url to be set"
             raise ValueError(msg)
+
+        self.bucket_name = bucket_name
+        self.access_key = access_key
+        self.secret_key = secret_key
+        self.endpoint_url = endpoint_url
+        self.root_path = Path(root_path)
+        self.s3_session: aioboto3.Session | None = None
 
     @retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=1, min=1, max=10))
     async def get_client(self) -> object:
