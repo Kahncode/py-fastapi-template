@@ -1,28 +1,21 @@
-"""
-Authentication dependency for API endpoints.
+"""Authentication dependency for API endpoints: `Authorization: Bearer <api key>`, with the keys of `api_keys`."""
 
-Main security scheme: HTTP Bearer (Authorization: Bearer <api_key>).
-Basic Auth is supported for convenience (e.g., curl -u <token>:), but is not the primary security scheme.
-
-"""
+from hmac import compare_digest
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from api.core.config import get_settings
+
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def authorize_api_key(bearer: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)) -> None:
-    if bearer and bearer.scheme.lower() == "bearer":
-        api_key = bearer.credentials
-        api_key_valid: bool = len(api_key) > 0
-        authorized: bool = api_key_valid
-
-        if not api_key_valid:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key")
-
-        if not authorized:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="API key is inactive or expired")
-
-        return  # Authorized
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing Authorization header")
+async def authorize_api_key(bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]) -> None:
+    supplied = bearer.credentials.encode() if bearer else b""
+    # Compare with every key, in constant time, so the response time tells nothing about them
+    matches = [compare_digest(supplied, key.get_secret_value().encode()) for key in get_settings().api_keys]
+    if not any(matches):
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Missing or invalid API key", headers={"WWW-Authenticate": "Bearer"}
+        )

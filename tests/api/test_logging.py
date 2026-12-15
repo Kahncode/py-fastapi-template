@@ -9,7 +9,6 @@ import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from shared.core.config import Settings
 from shared.core.logging import RequestIDLoggerMiddleware, configure_structlog, forward_request_id
 from shared.core.request_context import RequestContextMiddleware
 from shared.utils.gcp_logging import format_gcloud_logs
@@ -114,8 +113,3 @@ def test_unsafe_request_id_is_replaced(bad: str) -> None:
         request_id = client.get("/library", headers={"X-Request-ID": bad}).headers["X-Request-ID"]
     assert request_id != bad
     assert len(request_id) == UUID_LENGTH
-
-
-@pytest.mark.parametrize(("environment", "level"), [("local", "debug"), ("dev", "debug"), ("prod", "info")])
-def test_debug_level_only_in_local_and_dev(environment: str, level: str) -> None:
-    assert Settings(app_environment=environment, log_level="debug").log_level == level

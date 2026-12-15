@@ -1,11 +1,11 @@
 import hashlib
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from pathlib import Path
 
 from shared.services.base_service import BaseService
 
 
-class FileStorageService(BaseService):
+class FileStorageService(BaseService, ABC):
     def compute_file_id(self, file: bytes) -> str:
         """Compute a unique file ID (MD5 hash) for the file content."""
         md5 = hashlib.md5()  # noqa: S324 # MD5 is acceptable for non-security use cases and is fast

@@ -5,7 +5,8 @@ import time
 import pytest
 import yaml
 
-import shared.services.s3_file_storage
+from shared.core.config import S3StorageSettings
+from shared.services.s3_file_storage import S3FileStorageService
 
 
 @pytest.mark.skipif(not os.getenv("S3_FILE_STORAGE_TEST_CONFIG"), reason="Only run in CI or with relevant config")
@@ -13,8 +14,8 @@ async def test_s3_file_storage() -> None:
     yaml_config_str = os.getenv("S3_FILE_STORAGE_TEST_CONFIG")
     assert yaml_config_str, "S3_FILE_STORAGE_TEST_CONFIG environment variable not set"
     yaml_config = yaml.safe_load(yaml_config_str)
-    yaml_config.pop("type", None)  # Selects the class in the app config, not a constructor parameter
-    s3 = shared.services.s3_file_storage.S3FileStorageService(**yaml_config)
+    yaml_config["type"] = "s3"
+    s3 = S3FileStorageService(S3StorageSettings(**yaml_config))
 
     file_content = "This is a test file."
     file_stream = io.BytesIO(file_content.encode("utf-8"))

@@ -6,6 +6,14 @@ log_level: "debug"
 allowed_hosts:
   - "api.example.com"
 
-# GCP compatible logging
-# log_processors:
-#   - "shared.utils.gcp_logging.format_gcloud_logs"
+# gcp_logging: true
+
+# Secrets: ${NAME} is the environment variable NAME, or the content of the file at that path (a mounted secret)
+# api_keys:
+#   - "${API_KEY}"
+# database:
+#   url: "${/secrets/database_url}"
+# file_storage:
+#   type: "gcs" # or local, s3, sftp: see shared/core/config.py
+#   bucket_name: "my-bucket"
+#   project_id: "my-project"

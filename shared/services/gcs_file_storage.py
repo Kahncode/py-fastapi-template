@@ -4,6 +4,7 @@ from pathlib import Path
 from google.cloud import storage
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from shared.core.config import GCSStorageSettings
 from shared.core.logging import get_logger
 
 from .file_storage import FileStorageService
@@ -23,20 +24,8 @@ class GCSFileStorageService(FileStorageService):
         - Alternatively, use a more secure authentication system such as Workload Identity or Secret Manager, depending on your deployment environment.
     """
 
-    def __init__(
-        self,
-        bucket_name: str,
-        project_id: str,
-        root_path: Path | str = "",  # Root of the bucket if not set
-    ) -> None:
-        # Validate invariants
-        if not bucket_name or not project_id:
-            msg = "GCSFileStorageService requires bucket_name and project_id"
-            raise ValueError(msg)
-
-        self.bucket_name = bucket_name
-        self.project_id = project_id
-        self.root_path = Path(root_path)
+    def __init__(self, config: GCSStorageSettings) -> None:
+        self.config = config
         self.gcs_client: storage.Client | None = None
         self.bucket: storage.Bucket | None = None
 
@@ -48,17 +37,17 @@ class GCSFileStorageService(FileStorageService):
         logger = get_logger()
         try:
             if not self.gcs_client:
-                self.gcs_client = storage.Client(project=self.project_id)
-            if not self.bucket and self.bucket_name:
-                self.bucket = self.gcs_client.bucket(self.bucket_name)
-            logger.info("Successfully connected to GCS", bucket=self.bucket_name)
+                self.gcs_client = storage.Client(project=self.config.project_id)
+            if not self.bucket:
+                self.bucket = self.gcs_client.bucket(self.config.bucket_name)
+            logger.info("Successfully connected to GCS", bucket=self.config.bucket_name)
         except Exception:
-            logger.exception("Failed to connect to GCS", bucket=self.bucket_name)
+            logger.exception("Failed to connect to GCS", bucket=self.config.bucket_name)
             raise
 
     def get_url(self, storage_path: Path) -> str:
-        gcs_path = str((self.root_path / storage_path).as_posix())
-        return f"gs://{self.bucket_name}/{gcs_path}"
+        gcs_path = str((self.config.root_path / storage_path).as_posix())
+        return f"gs://{self.config.bucket_name}/{gcs_path}"
 
     async def upload_file_with_id(self, file_id: str, file: bytes, extension: str | None) -> bool:
         """
@@ -68,7 +57,7 @@ class GCSFileStorageService(FileStorageService):
         self.ensure_connection()
 
         storage_path = self.get_storage_path(file_id, extension)
-        gcs_path = str((self.root_path / storage_path).as_posix())
+        gcs_path = str((self.config.root_path / storage_path).as_posix())
 
         logger = get_logger()
 
@@ -93,6 +82,6 @@ class GCSFileStorageService(FileStorageService):
     async def exists(self, storage_path: Path) -> bool:
         """Check if a file exists at the given storage path. Returns True if it exists."""
         self.ensure_connection()
-        gcs_path = str((self.root_path / storage_path).as_posix())
+        gcs_path = str((self.config.root_path / storage_path).as_posix())
         blob = self.bucket.blob(gcs_path)
         return blob.exists()

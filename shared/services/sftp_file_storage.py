@@ -3,23 +3,15 @@ from pathlib import Path
 import paramiko
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from shared.core.config import SFTPStorageSettings
 from shared.core.logging import get_logger
 
 from .file_storage import FileStorageService
 
 
 class SFTPFileStorageService(FileStorageService):
-    def __init__(self, host: str, username: str, password: str, root_path: Path | str, port: int = 22) -> None:
-        # Validate invariants. An empty root_path is an error: do not assume a default SFTP path
-        if not host or not username or not password or not port or not root_path:
-            msg = "SFTPFileStorageService requires host, port, username, password, and root_path"
-            raise ValueError(msg)
-
-        self.host = host
-        self.port = int(port)
-        self.username = username
-        self.password = password
-        self.root_path = Path(root_path)
+    def __init__(self, config: SFTPStorageSettings) -> None:
+        self.config = config
         self.sftp_client: paramiko.SFTPClient | None = None
 
     @retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=1, min=1, max=10))
@@ -30,12 +22,12 @@ class SFTPFileStorageService(FileStorageService):
         logger = get_logger()
         if not self._is_connected():
             try:
-                transport = paramiko.Transport((self.host, self.port))
-                transport.connect(username=self.username, password=self.password)
+                transport = paramiko.Transport((self.config.host, self.config.port))
+                transport.connect(username=self.config.username, password=self.config.password.get_secret_value())
                 self.sftp_client = paramiko.SFTPClient.from_transport(transport)
-                logger.info("Successfully connected to SFTP server", host=self.host, port=self.port)
+                logger.info("Successfully connected to SFTP server", host=self.config.host, port=self.config.port)
             except Exception:
-                logger.exception("Failed to connect to SFTP server", host=self.host, port=self.port)
+                logger.exception("Failed to connect to SFTP server", host=self.config.host, port=self.config.port)
                 raise
 
     def _is_connected(self) -> bool:
@@ -54,8 +46,8 @@ class SFTPFileStorageService(FileStorageService):
 
     def get_url(self, storage_path: Path) -> str:
         """Return an sftp:// URL for the remote file, including credentials and path."""
-        remote_path = str((self.root_path / storage_path).as_posix())
-        return f"sftp://{self.host}:{self.port}/{remote_path}"
+        remote_path = str((self.config.root_path / storage_path).as_posix())
+        return f"sftp://{self.config.host}:{self.config.port}/{remote_path}"
 
     async def upload_file_with_id(self, file_id: str, file: bytes, extension: str | None) -> bool:
         """
@@ -63,7 +55,7 @@ class SFTPFileStorageService(FileStorageService):
         """
         self.ensure_connection()
         storage_path = self.get_storage_path(file_id, extension)
-        remote_path = str((self.root_path / storage_path).as_posix())
+        remote_path = str((self.config.root_path / storage_path).as_posix())
 
         logger = get_logger()
 
@@ -99,7 +91,7 @@ class SFTPFileStorageService(FileStorageService):
     async def exists(self, storage_path: Path) -> bool:
         """Check if a file exists at the given storage path. Returns True if it exists."""
         self.ensure_connection()
-        remote_path = str((self.root_path / storage_path).as_posix())
+        remote_path = str((self.config.root_path / storage_path).as_posix())
         try:
             self.sftp_client.stat(remote_path)
         except FileNotFoundError:

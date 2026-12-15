@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from api.core.auth import authorize_api_key
-from shared.core.config import get_settings
+from shared.core.config import LocalStorageSettings
 from shared.services.file_storage import FileStorageService
 from shared.services.local_file_storage import LocalFileStorageService
 from shared.services.sql_db import Base, SQLDatabaseService
@@ -61,7 +61,7 @@ class SeededDB:
 async def seeded_db(seeded_postgresql) -> SeededDB:  # noqa: ANN001
     postgresql = seeded_postgresql
 
-    async with get_settings().get_service(SQLDatabaseService) as db:
+    async with get_fastapi_app().state.services.database as db:
         # Patch URL for our regular service to connect to
         db.url = f"postgresql+asyncpg://{postgresql.info.user}:{postgresql.info.password or ''}@{postgresql.info.host}:{postgresql.info.port}/{postgresql.info.dbname}"
 
@@ -99,7 +99,7 @@ def temp_file_storage(tmp_path: Path) -> FileStorageService:
 
     The temporary directory and its contents are deleted after the test.
     """
-    return LocalFileStorageService(root_path=tmp_path)
+    return LocalFileStorageService(LocalStorageSettings(root_path=tmp_path))
 
 
 @pytest.fixture

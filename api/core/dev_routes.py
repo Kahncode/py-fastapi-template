@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Security
 
 from api.core.auth import authorize_api_key
-from shared.core.config import get_settings
-from shared.services.service import get_service
+from api.core.config import get_settings
+from shared.services.service import get_database
 from shared.services.sql_db import SQLDatabaseService
 
 if not get_settings().is_dev_environment():
@@ -17,7 +17,7 @@ router = APIRouter(tags=["dev"])
 
 @router.get("/test/database")
 async def test_database(
-    db_service: Annotated[SQLDatabaseService, Depends(get_service(SQLDatabaseService))],
+    db_service: Annotated[SQLDatabaseService, Depends(get_database)],
 ) -> bool:
     """Test database connection."""
     return await db_service.test_connection()

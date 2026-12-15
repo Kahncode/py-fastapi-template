@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from shared.core.config import DatabaseSettings
 from shared.core.logging import get_logger
 from shared.services.base_service import BaseService
 
@@ -119,12 +120,12 @@ class SQLDatabaseService(BaseService):
     # Only one session per request, stored in context var
     _session_ctx: ContextVar[AsyncSession | None] = ContextVar("db_session", default=None)
 
-    def __init__(self, url: str, engine_args: dict | None = None, connect_args: dict | None = None) -> None:
-        self.url = url
+    def __init__(self, config: DatabaseSettings) -> None:
+        self.url = config.url.get_secret_value()
         self.engine: AsyncEngine | None = None
         self.session_maker: async_sessionmaker[AsyncSession] | None = None
 
-        self.engine_args = dict(engine_args or {})
+        self.engine_args = dict(config.engine_args)
         if "pool_size" not in self.engine_args:
             self.engine_args["pool_size"] = 5  # default pool size
         if "max_overflow" not in self.engine_args:
@@ -134,7 +135,7 @@ class SQLDatabaseService(BaseService):
         if "pool_recycle" not in self.engine_args:
             self.engine_args["pool_recycle"] = 900  # recycle connections every 15 minutes
 
-        self.connect_args = dict(connect_args or {})
+        self.connect_args = dict(config.connect_args)
 
         # Fix pgbouncer error: https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#prepared-statement-name-with-pgbouncer
         # Note that this mostly works but we still have the error, not because of UUID collision but probably because pgbouncer
@@ -145,10 +146,6 @@ class SQLDatabaseService(BaseService):
         self.connect_args["prepared_statement_cache_size"] = 0
 
         logger = get_logger()
-
-        if not self.url:
-            msg = "Database URL is required for SQLAlchemyAsyncDatabaseService"
-            raise ValueError(msg)
 
         # Fix protocol for PostgreSQL to ensure async
         match = re.match(_DB_PROTOCOL_REGEX, self.url)

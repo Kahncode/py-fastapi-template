@@ -1,24 +1,15 @@
-from shared.core.config import (
-    Settings,
-    override_settings_class,
-)
-from shared.core.config import (
-    get_settings as get_base_settings,
-)
+from functools import cache
+
+from pydantic import Field
+
+from shared.core.config import NonEmptySecret, Settings
 
 
-# Settings class
 class ApiSettings(Settings):
-    # Add relevant API fields here
-    pass
+    # Keys accepted as bearer tokens. None by default: every authenticated route then responds 401
+    api_keys: list[NonEmptySecret] = Field(default_factory=list)
 
 
-override_settings_class(ApiSettings)
-
-
+@cache
 def get_settings() -> ApiSettings:
-    settings = get_base_settings()
-    if not isinstance(settings, ApiSettings):
-        msg = f"Expected ApiSettings, got {type(settings).__name__}"
-        raise TypeError(msg)
-    return settings
+    return ApiSettings.load()

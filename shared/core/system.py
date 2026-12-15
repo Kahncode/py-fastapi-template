@@ -7,10 +7,9 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel
 
 from shared.core.app_environment import AppEnvironment, get_environment_suffix
-from shared.core.config import get_settings
+from shared.core.config import Settings
 from shared.core.logging import get_logger
 from shared.core.logging import test_logging as test_logging_function
-from shared.services.sql_db import SQLDatabaseService
 
 router = APIRouter(tags=["system"])
 
@@ -32,13 +31,13 @@ def health() -> dict:
 
 
 @router.get("/ready")
-async def ready() -> dict:
+async def ready(request: Request) -> dict:
     """
     Readiness check: 503 while the database cannot be reached, for load balancers to send the traffic elsewhere.
 
     Always ready if no database is configured. Use /health to know whether to restart the process.
     """
-    db = get_settings().get_service(SQLDatabaseService)
+    db = request.app.state.services.database
     if db is not None:
         try:
             async with asyncio.timeout(READY_TIMEOUT_SECONDS), db:
@@ -65,9 +64,9 @@ dev_router = APIRouter(tags=["dev"])
 
 
 @dev_router.get("/environment")
-def get_environment() -> dict:
-    """Return the current environment variables."""
-    return dict(os.environ)
+def get_environment() -> list[str]:
+    """Return the names of the environment variables that are set. Not their values: many are secrets."""
+    return sorted(os.environ)
 
 
 @dev_router.post("/sleep")
@@ -108,9 +107,8 @@ async def get_platform_info() -> dict:
     }
 
 
-def configure_fastapi(app: FastAPI) -> None:
+def configure_fastapi(app: FastAPI, settings: Settings) -> None:
     """Configure a FastAPI app instance based on settings."""
-    settings = get_settings()
     # Enable docs only in development
     dev_enabled: bool = settings.is_dev_environment()
     # Adds the URL of the server in docs based on environment. Keep this for prod as well so we can always generate correct docs.
@@ -123,7 +121,7 @@ def configure_fastapi(app: FastAPI) -> None:
         ]
 
     app.title = settings.app_name
-    app.version = str(settings.app_version)
+    app.version = settings.app_version
     app.docs_url = "/docs" if dev_enabled else None
     app.redoc_url = "/redoc" if dev_enabled else None
     app.openapi_url = "/openapi.json" if dev_enabled else None
