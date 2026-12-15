@@ -85,9 +85,11 @@ jobs:
       - name: Set environment, repo and image paths
         run: |
           IMAGE_REPO=europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/api/
-          echo "IMAGE_REPO=${IMAGE_REPO}" >> "$GITHUB_ENV"
-          echo "IMAGE_COMMIT=${IMAGE_REPO}${{ inputs.image_name }}:${{ env.COMMIT_SHA }}" >> "$GITHUB_ENV"
-          echo "IMAGE_VERSION=${IMAGE_REPO}${{ inputs.image_name }}:${{ inputs.version_tag }}" >> "$GITHUB_ENV"
+          {
+            echo "IMAGE_REPO=${IMAGE_REPO}"
+            echo "IMAGE_COMMIT=${IMAGE_REPO}${{ inputs.image_name }}:${{ env.COMMIT_SHA }}"
+            echo "IMAGE_VERSION=${IMAGE_REPO}${{ inputs.image_name }}:${{ inputs.version_tag }}"
+          } >> "$GITHUB_ENV"
 
       - name: Build and Push Docker image (commit tag)
         run: |
