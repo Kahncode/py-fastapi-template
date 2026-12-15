@@ -6,10 +6,16 @@ from collections.abc import Iterator
 import httpx
 import pytest
 import structlog
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 
-from shared.core.logging import RequestIDLoggerMiddleware, configure_structlog, forward_request_id
+from shared.core.logging import (
+    RequestIDLoggerMiddleware,
+    configure_structlog,
+    forward_request_id,
+    get_logger,
+    get_request_id,
+)
 from shared.core.request_context import RequestContextMiddleware
 from shared.utils.gcp_logging import format_gcloud_logs
 
@@ -45,6 +51,14 @@ def build_app() -> FastAPI:
     def library() -> None:
         logging.getLogger(LIBRARY).info("from a %s", "library")
 
+    @app.websocket("/ws")
+    async def websocket(ws: WebSocket) -> None:
+        await ws.accept()
+        logging.getLogger(LIBRARY).info("from a library")
+        get_logger().info("from us")
+        await ws.send_text(get_request_id())
+        await ws.close()
+
     @app.get("/call")
     async def call() -> dict[str, str | None]:
         """Call another service, which answers with the request ID it received."""
@@ -68,6 +82,18 @@ def test_json_logs_of_libraries_have_the_request_id(output: io.StringIO) -> None
     assert line["event"] == "from a library"
     assert line["level"] == "info"
     assert line["request_id"] == "rid-1"
+
+
+@pytest.mark.parametrize("supplied", ["rid-1", None])
+def test_websocket_logs_have_the_request_id(output: io.StringIO, supplied: str | None) -> None:
+    set_up(json_logs=True)
+    headers = {"X-Request-ID": supplied} if supplied else {}
+    with TestClient(build_app()) as client, client.websocket_connect("/ws", headers=headers) as ws:
+        request_id = ws.receive_text()
+    assert request_id == supplied if supplied else len(request_id or "") == UUID_LENGTH
+    lines = [json.loads(line) for line in output.getvalue().splitlines()]
+    ids = {line["event"]: line.get("request_id") for line in lines}
+    assert ids["from a library"] == ids["from us"] == request_id
 
 
 def test_gcp_processor_applies_to_every_log(output: io.StringIO) -> None:

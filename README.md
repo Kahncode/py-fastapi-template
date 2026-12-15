@@ -76,7 +76,9 @@ To add a service, or another implementation of one, write its settings section a
 - `local` logs to a colored console, every other environment logs JSON. If a process manager captures the output and the
   colors are lost, set `FORCE_COLOR=1`.
 - Each request has an ID: the caller's `X-Request-ID` if it sent one, otherwise a new one. It is on every log line of the
-  request, uvicorn's and other libraries' included, and in the response headers.
+  request, uvicorn's and other libraries' included, and in the response headers. A WebSocket has one ID while it is open.
+- Threads do not inherit the ID, except those of `asyncio.to_thread` and of sync routes: use these instead of
+  `run_in_executor`, `ThreadPoolExecutor` or `threading.Thread`.
 - Each request is one "Request completed" line, with JSON bodies up to 8 KiB. Headers, query parameters and JSON keys that
   look like secrets are masked by name (`shared/core/log_masking.py`): add your own names there. A secret under an
   ordinary name, in a URL path or in free text is not detected.
