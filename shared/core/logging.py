@@ -11,6 +11,7 @@ from typing import Any
 import structlog
 from fastapi import Request
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from structlog.contextvars import bound_contextvars
 from structlog.typing import Processor
@@ -136,23 +137,27 @@ class RequestIDLoggerMiddleware:
         self.log_full = log_full
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
 
-        request = Request(scope)
+        connection = HTTPConnection(scope)
 
         # Keep the caller's request ID, so one ID follows a call across services. It ends up in the logs and in our
         # outgoing calls, so anything but a short and plain value is replaced
-        request_id = request.headers.get(REQUEST_ID_HEADER, "")
+        request_id = connection.headers.get(REQUEST_ID_HEADER, "")
         if not _VALID_REQUEST_ID.fullmatch(request_id):
             request_id = str(uuid.uuid4())
-        request.state.request_id = request_id
-        request.state.logger = structlog.stdlib.get_logger().bind(request_id=request_id)
+        connection.state.request_id = request_id
+        connection.state.logger = structlog.stdlib.get_logger().bind(request_id=request_id)
 
-        # Every log line of this request has the ID, including those of other libraries
+        # Every log line of this request has the ID, including those of other libraries. A WebSocket keeps one ID for as
+        # long as it is open, and is not logged itself
         with bound_contextvars(request_id=request_id):
-            await self._handle_request(request, receive, send)
+            if scope["type"] == "http":
+                await self._handle_request(Request(scope), receive, send)
+            else:
+                await self.app(scope, receive, send)
 
     async def _handle_request(self, request: Request, receive: Receive, send: Send) -> None:
         start_time = time.perf_counter()
@@ -215,7 +220,7 @@ def get_logger(request: Request = None) -> structlog.BoundLogger:  # pyright: ig
     except LookupError:
         return structlog.stdlib.get_logger()
     else:
-        # No logger is bound for connections the logging middleware skips, such as WebSockets
+        # No logger is bound if the app does not use RequestIDLoggerMiddleware
         return getattr(ctx_request.state, "logger", None) or structlog.stdlib.get_logger()
 
 
