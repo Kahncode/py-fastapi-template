@@ -49,7 +49,7 @@ class FileStorageService(BaseService):
 
     async def upload_file(self, file: bytes, extension: str | None) -> bool:
         """Save the file using the given file_id. Returns True if successful."""
-        await self.upload_file_with_id(self.compute_file_id(file), file, extension)
+        return await self.upload_file_with_id(self.compute_file_id(file), file, extension)
 
     @abstractmethod
     async def exists(self, storage_path: Path) -> bool:

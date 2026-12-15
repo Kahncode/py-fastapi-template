@@ -3,14 +3,19 @@ import os
 import platform
 
 import cpuinfo
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel
 
 from shared.core.app_environment import AppEnvironment, get_environment_suffix
 from shared.core.config import get_settings
+from shared.core.logging import get_logger
 from shared.core.logging import test_logging as test_logging_function
+from shared.services.sql_db import SQLDatabaseService
 
 router = APIRouter(tags=["system"])
+
+# Probes usually give up after a few seconds, and the database service retries for longer than that
+READY_TIMEOUT_SECONDS = 2
 
 
 @router.head("/healthz")
@@ -23,6 +28,24 @@ def health() -> dict:
 
     Returns a simple status response indicating that the service is running.
     """
+    return {"status": "ok"}
+
+
+@router.get("/ready")
+async def ready() -> dict:
+    """
+    Readiness check: 503 while the database cannot be reached, for load balancers to send the traffic elsewhere.
+
+    Always ready if no database is configured. Use /health to know whether to restart the process.
+    """
+    db = get_settings().get_service(SQLDatabaseService)
+    if db is not None:
+        try:
+            async with asyncio.timeout(READY_TIMEOUT_SECONDS), db:
+                await db.test_connection()
+        except Exception as e:
+            get_logger().warning("Not ready, the database check failed", error=repr(e))
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Database unavailable") from e
     return {"status": "ok"}
 
 

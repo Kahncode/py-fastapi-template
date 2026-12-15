@@ -22,7 +22,7 @@ from shared.core.request_context import request_context
 REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
-_HEALTH_PATHS = ("/health", "/healthz")
+_HEALTH_PATHS = ("/health", "/healthz", "/ready")
 
 # A line per request, connection step or query: only their warnings and errors are logged, at any log level
 QUIET_LIBRARIES = ("asyncio", "boto3", "botocore", "google", "httpcore", "httpx", "paramiko", "s3transfer", "urllib3")

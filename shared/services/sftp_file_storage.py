@@ -9,20 +9,18 @@ from .file_storage import FileStorageService
 
 
 class SFTPFileStorageService(FileStorageService):
-    host: str = ""
-    port: int = 22
-    username: str = ""
-    password: str = ""
-    root_path: Path  # Do not assume a default SFTP path
-    sftp_client = None
-
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-
-        # Validate invariants
-        if not self.host or not self.username or not self.password or not self.port or not self.root_path:
+    def __init__(self, host: str, username: str, password: str, root_path: Path | str, port: int = 22) -> None:
+        # Validate invariants. An empty root_path is an error: do not assume a default SFTP path
+        if not host or not username or not password or not port or not root_path:
             msg = "SFTPFileStorageService requires host, port, username, password, and root_path"
             raise ValueError(msg)
+
+        self.host = host
+        self.port = int(port)
+        self.username = username
+        self.password = password
+        self.root_path = Path(root_path)
+        self.sftp_client: paramiko.SFTPClient | None = None
 
     @retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=1, min=1, max=10))
     def ensure_connection(self) -> None:
@@ -69,7 +67,7 @@ class SFTPFileStorageService(FileStorageService):
 
         logger = get_logger()
 
-        if self.exists(storage_path):
+        if await self.exists(storage_path):
             logger.error("File already exists", remote_path=remote_path)
             return False
 

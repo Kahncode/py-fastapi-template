@@ -82,7 +82,9 @@ def load_config_object_array[T](objects: list[dict], cls_name_key: str, base_cla
         raise TypeError(msg)
     serialized_objects = []
     for obj_dict in objects:
-        serialized_object = load_config_object(obj_dict, obj_dict[cls_name_key], base_class)
+        # cls_name_key selects the class, the other keys are its constructor parameters
+        kwargs = {key: value for key, value in obj_dict.items() if key != cls_name_key}
+        serialized_object = load_config_object(kwargs, obj_dict[cls_name_key], base_class)
         if serialized_object is None:
             msg = f"Could not load object from config {obj_dict}"
             raise ValueError(msg)
@@ -102,7 +104,8 @@ class Settings(BaseSettings):
     services: list[BaseService] | None = None
     # Add more fields as needed
 
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="", case_sensitive=False, frozen=True)
+    # .env is already in the environment, see load_dotenv above. Reading it here too would reject its unrelated variables
+    model_config = SettingsConfigDict(env_prefix="", case_sensitive=False, frozen=True)
 
     @field_validator("app_version", mode="before")
     def parse_version(cls, v) -> Version | None:  # noqa: ANN001, N805

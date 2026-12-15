@@ -23,19 +23,22 @@ class GCSFileStorageService(FileStorageService):
         - Alternatively, use a more secure authentication system such as Workload Identity or Secret Manager, depending on your deployment environment.
     """
 
-    bucket_name: str = ""
-    project_id: str = ""
-    root_path: Path = Path()  # Assume root of the bucket if not set
-    gcs_client: storage.Client = None
-    bucket: storage.Bucket = None
-
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-
+    def __init__(
+        self,
+        bucket_name: str,
+        project_id: str,
+        root_path: Path | str = "",  # Root of the bucket if not set
+    ) -> None:
         # Validate invariants
-        if not self.bucket_name or not self.project_id:
+        if not bucket_name or not project_id:
             msg = "GCSFileStorageService requires bucket_name and project_id"
             raise ValueError(msg)
+
+        self.bucket_name = bucket_name
+        self.project_id = project_id
+        self.root_path = Path(root_path)
+        self.gcs_client: storage.Client | None = None
+        self.bucket: storage.Bucket | None = None
 
     @retry(stop=stop_after_attempt(5), wait=wait_exponential(multiplier=1, min=1, max=10))
     def ensure_connection(self) -> None:
