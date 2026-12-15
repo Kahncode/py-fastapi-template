@@ -11,7 +11,8 @@ from starlette.types import Receive, Scope, Send
 from structlog.testing import capture_logs
 
 from shared.core.catch_exception_middleware import CatchExceptionMiddleware
-from shared.core.logging import MAX_LOGGED_RESPONSE_BODY_BYTES, RequestIDLoggerMiddleware, get_request_id
+from shared.core.log_masking import MAX_LOGGED_BODY_BYTES
+from shared.core.logging import RequestIDLoggerMiddleware, get_request_id
 from shared.core.request_context import RequestContextMiddleware, request_context
 
 
@@ -63,7 +64,7 @@ def build_app(*, log_full: bool = True) -> tuple[FastAPI, dict[str, list]]:  # n
 
     @app.get("/big")
     async def big() -> dict:
-        return {"data": "x" * (MAX_LOGGED_RESPONSE_BODY_BYTES + 1)}
+        return {"data": "x" * (MAX_LOGGED_BODY_BYTES + 1)}
 
     @app.get("/background")
     async def background(tasks: BackgroundTasks) -> dict:
@@ -163,7 +164,7 @@ def test_unhandled_exception_returns_500_json(client: TestClient) -> None:
     # Error response still goes through the logging middleware
     assert response.headers["X-Request-ID"] == "boom-id"
     assert any(log["event"] == "Unhandled exception occurred" and log["request_id"] == "boom-id" for log in logs)
-    sent = next(log for log in logs if log["event"] == "Response sent")
+    sent = next(log for log in logs if log["event"] == "Request completed")
     assert sent["http_response"]["status_code"] == HTTPStatus.INTERNAL_SERVER_ERROR
 
 
@@ -175,30 +176,30 @@ def test_exception_after_response_started_is_reraised(app_and_seen: tuple[FastAP
 def test_request_and_response_logging(client: TestClient) -> None:
     with capture_logs() as logs:
         client.post("/echo", json={"a": 1}, headers={"Authorization": "secret", "X-Request-ID": "log-id"})
-    received = next(log for log in logs if log["event"] == "Request received")
-    sent = next(log for log in logs if log["event"] == "Response sent")
-    assert received["request_id"] == sent["request_id"] == "log-id"
-    assert received["http_request"]["body"] == {"a": 1}
-    assert "authorization" not in received["http_request"]["headers"]
-    assert json.loads(sent["http_response"]["body"]) == {"body": {"a": 1}, "request_id": "log-id"}
+    (sent,) = [log for log in logs if log["event"] == "Request completed"]
+    assert sent["request_id"] == "log-id"
+    assert sent["http_request"]["body"] == {"a": 1}
+    assert sent["http_request"]["headers"]["authorization"] == "***"
+    assert sent["http_response"]["body"] == {"body": {"a": 1}, "request_id": "log-id"}
     assert sent["http_response"]["status_code"] == HTTPStatus.OK
 
 
 def test_large_response_body_not_logged_but_delivered(client: TestClient) -> None:
     with capture_logs() as logs:
         response = client.get("/big")
-    assert len(response.json()["data"]) == MAX_LOGGED_RESPONSE_BODY_BYTES + 1
-    sent = next(log for log in logs if log["event"] == "Response sent")
+    assert len(response.json()["data"]) == MAX_LOGGED_BODY_BYTES + 1
+    sent = next(log for log in logs if log["event"] == "Request completed")
     assert sent["http_response"]["body"] is None
 
 
-def test_log_full_disabled_does_not_consume_body() -> None:
+def test_log_full_disabled_logs_no_body() -> None:
     app, _ = build_app(log_full=False)
     with TestClient(app) as c, capture_logs() as logs:
         response = c.post("/echo", json={"a": 2})
     assert response.json()["body"] == {"a": 2}
-    received = next(log for log in logs if log["event"] == "Request received")
-    assert "body" not in received["http_request"]
+    sent = next(log for log in logs if log["event"] == "Request completed")
+    assert "body" not in sent["http_request"]
+    assert "body" not in sent["http_response"]
 
 
 async def test_chunked_request_body_is_replayed() -> None:

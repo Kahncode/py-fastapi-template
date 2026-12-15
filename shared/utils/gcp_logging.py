@@ -22,27 +22,20 @@ def format_gcloud_logs(_logger: structlog.BoundLogger, _method_name: str, event_
         }
         event_dict["severity"] = severity_mapping.get(level, "DEFAULT")
 
-        # Rename and merge httpResponse into httpRequest to get the nicer display in GCP Logging UI
-        if "http_request" in event_dict:
-            event_dict["httpRequest"] = event_dict.pop("http_request")
-
-            if "http_response" in event_dict:
-                request_dict = event_dict["httpRequest"]
-                request_dict |= event_dict.pop("http_response")
-                request_dict["latency"] = f"{request_dict.pop('processing_time')/1000}s"
-                request_dict["requestMethod"] = request_dict.pop("method")
-                request_dict["requestUrl"] = request_dict.pop("url")
-                request_dict["status"] = request_dict.pop("status_code")
-
-                body = request_dict.get("body", None)
-                if body:
-                    request_dict["responseSize"] = str(len(body))
-
-                headers_dict = request_dict["headers"]
-                if "content-length" in headers_dict:
-                    request_dict["requestSize"] = headers_dict["content-length"]
-                if "user-agent" in headers_dict:
-                    request_dict["userAgent"] = headers_dict["user-agent"]
+        # Build the httpRequest shown in GCP Logging UI. It only accepts its own fields, so headers and bodies stay in
+        # http_request and http_response
+        if "http_request" in event_dict and "http_response" in event_dict:
+            request, response = event_dict["http_request"], event_dict["http_response"]
+            http_request = {
+                "requestMethod": request["method"],
+                "requestUrl": request["url"],
+                "requestSize": request["headers"].get("content-length"),
+                "userAgent": request["headers"].get("user-agent"),
+                "status": response["status_code"],
+                "responseSize": str(response["size"]),
+                "latency": f"{response['processing_time'] / 1000}s",
+            }
+            event_dict["httpRequest"] = {key: value for key, value in http_request.items() if value is not None}
 
     except KeyError, TypeError, AttributeError:  # Keep logging in case of unexpected structure
         pass

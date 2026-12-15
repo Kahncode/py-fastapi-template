@@ -97,9 +97,7 @@ class Settings(BaseSettings):
     app_environment: AppEnvironment = AppEnvironment.PRODUCTION  # Default to production for safety
     allowed_hosts: list[str] | None = None
     redirect_https: bool = False
-    log_level: str = (
-        "debug"  # Default to debug, however for any non-dev environment this will be overridden to "info" in the validator
-    )
+    log_level: str = "debug"  # Default to debug, however for any environment other than local and dev this will be overridden to "info" in the validator
     log_processors: list[Callable[[BoundLogger, str, EventDict], EventDict]] | None = None
     services: list[BaseService] | None = None
     # Add more fields as needed
@@ -121,7 +119,7 @@ class Settings(BaseSettings):
     @field_validator("log_level", mode="before")
     def set_log_level(cls, v, info) -> str:  # noqa: ANN001, N805
         env_type = info.data.get("app_environment", AppEnvironment.PRODUCTION)
-        if env_type != AppEnvironment.DEVELOPMENT:
+        if env_type not in (AppEnvironment.LOCAL, AppEnvironment.DEVELOPMENT):
             return "info"
         return v if isinstance(v, str) else "info"
 
