@@ -31,7 +31,7 @@ packages = ["api", "shared"]
 [dependency-groups]
 # Some dependencies are purely dev or test
 # others are runtime dependencies here to be promoted once used in live code
-dev = [ 
+dev = [
     "pillow>=13.0.0",
     "google-auth>=2.63.1",
     "requests>=2.34.2", # used internally by google-auth but not automatically installed
@@ -49,6 +49,7 @@ dev = [
     "actionlint-py>=1.7.12.25",
     "psycopg[binary]>=3.3.9",
     "pytest-postgresql>=10.0.0",
+    "shellcheck-py>=0.11.0.1", # used by actionlint on the scripts in workflows
 ]
 
 [tool.ruff]
